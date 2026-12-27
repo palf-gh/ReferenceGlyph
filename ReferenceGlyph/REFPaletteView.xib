@@ -6,9 +6,10 @@
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
     </dependencies>
     <objects>
-        <customObject id="-2" userLabel="File's Owner" customClass="ReferenceGlyphPalettePlugin">
+        <customObject id="-2" userLabel="File's Owner" customClass="REFComparisonRow">
             <connections>
                 <outlet property="glyphView" destination="w9w-Nm-xMw" id="hsN-lf-UW6"/>
+                <outlet property="box" destination="Lbt-nf-Zyl" id="U89-Dx-Fk4"/>
                 <outlet property="popupButton" destination="HDc-X7-PJM" id="Dul-R8-O14"/>
                 <outlet property="theView" destination="1" id="hYF-Y4-bYt"/>
             </connections>
@@ -34,7 +35,6 @@
                         </menu>
                     </popUpButtonCell>
                     <connections>
-                        <outlet property="delegate" destination="-2" id="iIi-55-XXz"/>
                     </connections>
                 </popUpButton>
                 <box fixedFrame="YES" boxType="custom" cornerRadius="4" translatesAutoresizingMaskIntoConstraints="NO" id="Lbt-nf-Zyl">

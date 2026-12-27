@@ -4,22 +4,37 @@
 <dict>
 	<key>files</key>
 	<dict>
-		<key>Resources/REFPaletteView.nib</key>
+		<key>Resources/REFPaletteView.nib/keyedobjects-101300.nib</key>
 		<data>
-		ahow+rxGOmTn8KXHNu4Zshs2fJw=
+		epByF7ErdBny+qqZkH7wGVVHxD8=
+		</data>
+		<key>Resources/REFPaletteView.nib/keyedobjects.nib</key>
+		<data>
+		uT+44mfmWHo4mmqdWPZ68ZsIc+Q=
 		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
-		<key>Resources/REFPaletteView.nib</key>
+		<key>Resources/REFPaletteView.nib/keyedobjects-101300.nib</key>
 		<dict>
 			<key>hash</key>
 			<data>
-			ahow+rxGOmTn8KXHNu4Zshs2fJw=
+			epByF7ErdBny+qqZkH7wGVVHxD8=
 			</data>
 			<key>hash2</key>
 			<data>
-			/m08FOqDWUFV6xs7u0n0kPwBcLKgB+eR9en9rJzawX8=
+			Z2gLgRtHCigslrF+eQEsxjYySmQDoot+5ypbGDN+dcc=
+			</data>
+		</dict>
+		<key>Resources/REFPaletteView.nib/keyedobjects.nib</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			uT+44mfmWHo4mmqdWPZ68ZsIc+Q=
+			</data>
+			<key>hash2</key>
+			<data>
+			uCs5QrnoJivJegEVTcuq6wzeAtGG3cGSDYV4yhnYNhE=
 			</data>
 		</dict>
 	</dict>

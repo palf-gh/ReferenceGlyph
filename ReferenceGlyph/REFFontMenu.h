@@ -11,7 +11,6 @@
 
 @interface REFFontMenu : NSMenu <NSMenuDelegate>
 
-@property (nonatomic) NSFont *selection;
 @property (nonatomic, weak) NSPopUpButton<NSMenuDelegate> *popUpButton;
 
 @end

@@ -11,6 +11,7 @@
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #import <GlyphsCore/GlyphsCore.h>
 #import <GlyphsCore/GSGlyph.h>
+#import <GlyphsCore/GSPaletteView.h>
 #import <GlyphsCore/GSLayer.h>
 #import <GlyphsCore/GSWindowControllerProtocol.h>
 #pragma clang diagnostic pop
@@ -26,21 +27,131 @@ static inline NSString * REFLocalizedString(NSString *key, NSString *comment) {
 - (NSDocument *)currentFontDocument;
 @end
 
-@interface ReferenceGlyphPalettePlugin () <REFGlyphViewDataSource>
-@property (nonatomic) IBOutlet REFGlyphView *glyphView;
-@property (weak) IBOutlet REFFontPopUpButton *popupButton;
-@property (nonatomic) NSFont *font;
+@interface REFComparisonRow : NSObject
+@property (strong) IBOutlet NSBox *box;
+@property (strong) IBOutlet NSView *theView;
+@property (strong) IBOutlet REFGlyphView *glyphView;
+@property (strong) IBOutlet REFFontPopUpButton *popupButton;
+@end
+@implementation REFComparisonRow
+@end
+
+@interface REFRowList : NSView
+@end
+@implementation REFRowList
+- (BOOL)isFlipped { return YES; }
+@end
+
+@interface ReferenceGlyphPalettePlugin () <REFGlyphViewDataSource, REFFontPopUpButtonDelegate>
+@property NSMutableArray<REFComparisonRow *> *rows;
+@property NSScrollView *scroll;
+@property NSButton *minus;
+@property NSSlider *sizeSlider;
 @end
 
 @implementation ReferenceGlyphPalettePlugin
-
 @synthesize windowController;
 
 - (id)init {
-	if ((self = [super init])) {
-        [[NSBundle bundleForClass:[self class]] loadNibNamed:@"REFPaletteView" owner:self topLevelObjects:nil];
-	}
-	return self;
+    if ((self = [super init])) {
+        _rows = [NSMutableArray array];
+        _theView = [[GSPaletteView alloc] initWithFrame:NSMakeRect(0, 0, 164, self.currentHeight)];
+        _theView.translatesAutoresizingMaskIntoConstraints = NO;
+        ((GSPaletteView *)_theView).controller = self;
+        _sizeSlider = [[NSSlider alloc] initWithFrame:NSMakeRect(74, 11, 82, 20)];
+        _sizeSlider.minValue = 40;
+        _sizeSlider.maxValue = 148;
+        _sizeSlider.doubleValue = [NSUserDefaults.standardUserDefaults doubleForKey:@"ReferenceGlyph.previewSize"] ?: 148;
+        _sizeSlider.controlSize = NSControlSizeSmall;
+        _sizeSlider.continuous = YES;
+        _sizeSlider.autoresizingMask = NSViewWidthSizable;
+        _sizeSlider.target = self;
+        _sizeSlider.action = @selector(changeSize:);
+        _sizeSlider.toolTip = @"プレビューサイズ";
+        [_theView addSubview:_sizeSlider];
+        _scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 36, 164, self.currentHeight - 36)];
+        _scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        _scroll.hasVerticalScroller = YES;
+        _scroll.autohidesScrollers = YES;
+        _scroll.drawsBackground = NO;
+        _scroll.documentView = [[REFRowList alloc] initWithFrame:NSZeroRect];
+        [_theView addSubview:_scroll];
+        _minus = [self button:@"−" x:8 action:@selector(removeLast:)];
+        _minus.toolTip = @"最後のフォントを削除";
+        [self button:@"＋" x:40 action:@selector(addFont:)].toolTip = @"比較するフォントを追加";
+        for (NSString *name in [NSUserDefaults.standardUserDefaults stringArrayForKey:@"ReferenceGlyph.rows"]) {
+            [self appendFont:[NSFont fontWithName:name size:12] ?: self.defaultFont];
+        }
+        if (!_rows.count) [self appendFont:self.defaultFont];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(applicationDidUpdateInterface:) name:@"GSUpdateInterface" object:nil];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(layoutRows:) name:NSViewFrameDidChangeNotification object:_scroll.contentView];
+        _scroll.contentView.postsFrameChangedNotifications = YES;
+        [self layoutRows:nil];
+    }
+    return self;
+}
+
+- (NSButton *)button:(NSString *)title x:(CGFloat)x action:(SEL)action {
+    NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(x, 11, 30, 20)];
+    button.title = title;
+    button.bezelStyle = NSBezelStyleRounded;
+    button.controlSize = NSControlSizeSmall;
+    button.target = self;
+    button.action = action;
+    [_theView addSubview:button];
+    return button;
+}
+
+- (void)appendFont:(NSFont *)font {
+    REFComparisonRow *row = [REFComparisonRow new];
+    [[NSBundle bundleForClass:self.class] loadNibNamed:@"REFPaletteView" owner:row topLevelObjects:nil];
+    row.glyphView.dataSource = self;
+    row.glyphView.font = font;
+    row.popupButton.selection = font;
+    row.popupButton.delegate = self;
+    [_rows addObject:row];
+    [_scroll.documentView addSubview:row.theView];
+    _minus.enabled = _rows.count > 1;
+}
+
+- (void)changeSize:(NSSlider *)slider {
+    [NSUserDefaults.standardUserDefaults setDouble:slider.doubleValue forKey:@"ReferenceGlyph.previewSize"];
+    [self layoutRows:nil];
+}
+
+- (void)layoutRows:(NSNotification *)note {
+    NSSize size = _scroll.contentSize;
+    CGFloat side = MIN(MAX(1, size.width - 16), round(_sizeSlider.doubleValue));
+    CGFloat height = side + 26;
+    [_scroll.documentView setFrameSize:NSMakeSize(size.width, height * _rows.count)];
+    CGFloat y = 0;
+    for (REFComparisonRow *row in _rows) {
+        row.theView.frame = NSMakeRect(0, y, size.width, height);
+        row.popupButton.frame = NSMakeRect(8, 3, MAX(1, size.width - 16), 17);
+        row.box.frame = NSMakeRect(floor((size.width - side) / 2), 22, side, side);
+        y += height;
+    }
+}
+
+- (void)saveRows {
+    [NSUserDefaults.standardUserDefaults setObject:[_rows valueForKeyPath:@"popupButton.selection.fontName"] forKey:@"ReferenceGlyph.rows"];
+}
+
+- (void)addFont:(id)sender {
+    [self appendFont:_rows.lastObject.popupButton.selection];
+    [self layoutRows:nil];
+    [self applicationDidUpdateInterface:nil];
+    [self saveRows];
+    [_rows.lastObject.theView scrollRectToVisible:_rows.lastObject.theView.bounds];
+}
+
+- (void)removeLast:(id)sender {
+    if (_rows.count <= 1) return;
+    [_rows.lastObject.theView removeFromSuperview];
+    [_rows removeLastObject];
+    _minus.enabled = _rows.count > 1;
+    [self layoutRows:nil];
+    [self saveRows];
 }
 
 - (NSFont *)defaultFont {
@@ -49,12 +160,6 @@ static inline NSString * REFLocalizedString(NSString *key, NSString *comment) {
         if (font) return font;
     }
     return [NSFont systemFontOfSize:0.0];
-}
-
-- (void)awakeFromNib {
-    [_popupButton setSelection:[self defaultFont]];
-    [_glyphView setDataSource:self];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(applicationDidUpdateInterface:) name:@"GSUpdateInterface" object:nil];
 }
 
 - (void)dealloc {
@@ -73,35 +178,34 @@ static inline NSString * REFLocalizedString(NSString *key, NSString *comment) {
     return REFLocalizedString(@"Reference Glyph", nil);
 }
 
-- (NSInteger)maxHeight {
-    return 174;
+- (NSInteger)maxHeight { return 1600; }
+- (NSInteger)minHeight { return 136; }
+- (NSUInteger)currentHeight {
+    NSInteger height = [NSUserDefaults.standardUserDefaults integerForKey:@"ReferenceGlyph.height"];
+    return height ? MAX(self.minHeight, MIN(height, self.maxHeight)) : 210;
+}
+- (void)setCurrentHeight:(NSUInteger)height {
+    [NSUserDefaults.standardUserDefaults setInteger:height forKey:@"ReferenceGlyph.height"];
+    [_theView setFrameSize:NSMakeSize(_theView.frame.size.width, self.currentHeight)];
 }
 
-- (NSInteger)minHeight {
-    return 174;
-}
-
-- (void)applicationDidUpdateInterface:(NSNotificationCenter *)notification {
-    GSLayer *layer = [self layer];
-    if (layer) {
-        GSGlyph *glyph = [layer parent];
-        [_glyphView setUnicode:[glyph unicodeChar]];
-        NSString *baseGlyphName = [[[glyph name] componentsSeparatedByString:@"."] firstObject];
-        if ([[[NSRegularExpression alloc] initWithPattern:@"^cid[0-9]{5}$" options:0 error:nil] rangeOfFirstMatchInString:baseGlyphName options:0 range:NSMakeRange(0, [baseGlyphName length])].location != NSNotFound) {
-            [_glyphView setGlyphName:baseGlyphName];
-        } else {
-            [_glyphView setGlyphName:[glyph name]];
-        }
-        [_glyphView setProductionGlyphName:[glyph production]];
-    } else {
-        [_glyphView setUnicode:0];
-        [_glyphView setGlyphName:nil];
-        [_glyphView setProductionGlyphName:nil];
+- (void)applicationDidUpdateInterface:(NSNotification *)notification {
+    GSGlyph *glyph = self.layer.parent;
+    NSString *name = glyph.name;
+    NSString *base = [name componentsSeparatedByString:@"."].firstObject;
+    if (base.length == 8 && [base rangeOfString:@"^cid[0-9]{5}$" options:NSRegularExpressionSearch].location != NSNotFound)
+        name = base;
+    for (REFComparisonRow *row in _rows) {
+        row.glyphView.unicode = glyph.unicodeChar;
+        row.glyphView.glyphName = name;
+        row.glyphView.productionGlyphName = glyph.production;
     }
 }
 
-- (void)fontPopUpButton:(REFFontPopUpButton *)fontPopUpButton didChangeSelection:(NSFont *)font {
-    [_glyphView setFont:font];
+- (void)fontPopUpButton:(REFFontPopUpButton *)button didChangeSelection:(NSFont *)font {
+    for (REFComparisonRow *row in _rows)
+        if (row.popupButton == button) row.glyphView.font = font;
+    [self saveRows];
 }
 
 - (GSFont *)currentGlyphsFontObjectForGlyphView:(REFGlyphView *)glyphView {

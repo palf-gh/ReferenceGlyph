@@ -10,7 +10,7 @@
 #import <GlyphsCore/GlyphsPaletteProtocol.h>
 
 @interface ReferenceGlyphPalettePlugin : NSObject <GlyphsPalette> {
-    __unsafe_unretained NSView *_theView;
+    NSView *_theView;
 }
-@property (nonatomic, assign) IBOutlet NSView *theView;
+@property (nonatomic, strong) IBOutlet NSView *theView;
 @end
