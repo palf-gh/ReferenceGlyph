@@ -11,6 +11,10 @@
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #import <GlyphsCore/GlyphsCore.h>
 #import <GlyphsCore/GSGlyph.h>
+#import <GlyphsCore/GSFont.h>
+#import <GlyphsCore/GSGlyphsInfo.h>
+#import <GlyphsCore/GSGlyphInfo.h>
+#import "REFGlyphNameResolver.h"
 #import <GlyphsCore/GSPaletteView.h>
 #import <GlyphsCore/GSLayer.h>
 #import <GlyphsCore/GSWindowControllerProtocol.h>
@@ -192,13 +196,47 @@ static inline NSString * REFLocalizedString(NSString *key, NSString *comment) {
 - (void)applicationDidUpdateInterface:(NSNotification *)notification {
     GSGlyph *glyph = self.layer.parent;
     NSString *name = glyph.name;
-    NSString *base = [name componentsSeparatedByString:@"."].firstObject;
-    if (base.length == 8 && [base rangeOfString:@"^cid[0-9]{5}$" options:NSRegularExpressionSearch].location != NSNotFound)
+    NSArray<NSString *> *parts = [name componentsSeparatedByString:@"."];
+    NSString *base = parts.firstObject;
+    NSString *production = glyph.production;
+    UTF32Char unicode = glyph.unicodeChar;
+    NSString *feature = nil;
+    BOOL isCID = base.length == 8 && [base rangeOfString:@"^cid[0-9]{5}$" options:NSRegularExpressionSearch].location != NSNotFound;
+    if (base.length && parts.count > 1) {
+        NSDictionary *aliases = @{@"sc": @"smcp", @"small": @"smcp", @"alt": @"salt",
+                                  @"superior": @"sups", @"inferior": @"subs"};
+        NSMutableArray *tags = [NSMutableArray array];
+        for (NSUInteger i = 1; i < parts.count; i++) {
+            NSString *suffix = parts[i].lowercaseString;
+            NSString *tag = aliases[suffix] ?: suffix;
+            if (tag.length == 4 && [tag rangeOfString:@"^[a-z0-9]{4}$" options:NSRegularExpressionSearch].location != NSNotFound)
+                [tags addObject:tag];
+        }
+        if (tags.count) feature = [tags componentsJoinedByString:@"."];
         name = base;
+        GSFont *source = glyph.parent;
+        GSGlyph *original = [source glyphForName:base];
+        NSString *lookup = base;
+        if (isCID && !original.unicodeChar && source)
+            lookup = [[REFGlyphNameResolver sharedResolver] niceGlyphNameByConvertingFromCIDGlyphName:base forFont:source] ?: base;
+        unicode = original.unicodeChar ?: [source glyphForName:lookup].unicodeChar;
+        if (!unicode) {
+            GSGlyphsInfo *info = source.glyphsInfo ?: GSGlyphsInfo.sharedManager;
+            unicode = [info glyphInfoForName:lookup].unicodeChar;
+        }
+        if (!unicode && lookup.length && NSMaxRange([lookup rangeOfComposedCharacterSequenceAtIndex:0]) == lookup.length) {
+            NSData *data = [lookup dataUsingEncoding:NSUTF32LittleEndianStringEncoding];
+            if (data.length == sizeof(unicode)) [data getBytes:&unicode length:sizeof(unicode)];
+        }
+        unicode = unicode ?: glyph.unicodeChar;
+        production = original.production ?: [production componentsSeparatedByString:@"."].firstObject;
+    }
+
     for (REFComparisonRow *row in _rows) {
-        row.glyphView.unicode = glyph.unicodeChar;
+        row.glyphView.feature = feature;
+        row.glyphView.unicode = unicode;
         row.glyphView.glyphName = name;
-        row.glyphView.productionGlyphName = glyph.production;
+        row.glyphView.productionGlyphName = production;
     }
 }
 

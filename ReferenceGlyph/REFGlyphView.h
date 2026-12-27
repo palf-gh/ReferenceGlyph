@@ -15,6 +15,7 @@
 
 @property (nonatomic) NSString *glyphName;
 @property (nonatomic) NSString *productionGlyphName;
+@property (nonatomic, copy) NSString *feature;
 @property (nonatomic) UTF32Char unicode;
 @property (nonatomic) NSFont *font;
 @property (nonatomic, weak) id<REFGlyphViewDataSource> dataSource;
